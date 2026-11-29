@@ -13,6 +13,7 @@ import LaunchAccount from "./components/LaunchAccount";
 import LaunchPolicies from "./components/LaunchPolicies";
 import LaunchOperator from "./components/LaunchOperator";
 import BusinessInfo from "./components/BusinessInfo";
+import SearchInfo from "./components/SearchInfo";
 import { launchEnabled, initializeLaunch, getDraft, clearDraft, isVideoInProgress, launchApi, refreshAccount, useLaunch } from "./lib/launch";
 import type { EditorDraft, LaunchJob } from "./lib/launch";
 
@@ -232,6 +233,7 @@ function App() {
         />
       )}
       {mode !== "splash" && mode !== "start" && footer}
+      {mode === "start" && <SearchInfo />}
     </>
   );
 }
