@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /api/
 
-Sitemap: https://naezzal4zzal-web.vercel.app/sitemap.xml
+Sitemap: https://4zzal.com/sitemap.xml
