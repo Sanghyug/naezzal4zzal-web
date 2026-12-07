@@ -175,7 +175,8 @@ export default async function handler(req: Request, res: Response) {
       requireRule(validVisit, "방문 확인이 필요해요.",401);
       const metric=clientMetric(body.event,body.properties);
       requireRule(metric,"분석 항목을 확인해주세요.");
-      await r.service.store.tx(s=>{rate(s,"analytics:"+validVisit,60,60000,Date.now());recordMetric(s,metric.event,validVisit,metric.properties);});
+      const eventId = typeof metric.properties.eventId === "string" ? "client:" + validVisit + ":" + metric.properties.eventId : undefined;
+      await r.service.store.tx(s=>{rate(s,"analytics:"+validVisit,60,60000,Date.now());recordMetric(s,metric.event,validVisit,metric.properties,eventId);});
       await flushMetrics(r.service.store,r.cookieSecret);
       return res.status(200).json({ok:true});
     }

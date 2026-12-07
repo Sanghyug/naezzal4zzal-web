@@ -1,4 +1,5 @@
 import { reconcileUsage, costReport } from "./costs.ts";
+import { funnelReport } from "./funnels.ts";
 import { relationshipScene, scenesForCount } from "../../src/lib/relationshipScenes.ts";
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store.ts";
@@ -652,7 +653,7 @@ export class LaunchService {
         return {
           config: s.config,
           costs: costReport(s),
-          analytics: { daily:s.telemetry?.daily || {}, droppedFromQueue:s.telemetry?.dropped || 0, pending: Object.values(s.telemetry?.events || {}).filter(e => !e.sent).length, destinationConfigured: Boolean(process.env.POSTHOG_PROJECT_ID && process.env.POSTHOG_4ZZAL_KEY) },
+          analytics: { funnel: funnelReport(s.telemetry), daily:s.telemetry?.daily || {}, droppedFromQueue:s.telemetry?.dropped || 0, pending: Object.values(s.telemetry?.events || {}).filter(e => !e.sent).length, destinationConfigured: Boolean(process.env.POSTHOG_PROJECT_ID && process.env.POSTHOG_4ZZAL_KEY) },
           orders: Object.values(s.orders).map(({ paymentKey: _, ...o }) => {
             void _;
             return o;

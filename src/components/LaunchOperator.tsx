@@ -1,4 +1,6 @@
 import { useState } from "react";
+import AnalyticsPanel from "./AnalyticsPanel";
+import type { FunnelReport } from "../lib/analyticsReport";
 import { launchApi } from "../lib/launch";
 export default function LaunchOperator() {
   const [data, setData] = useState<Record<string, unknown> | null>(null),
@@ -45,10 +47,11 @@ export default function LaunchOperator() {
         disabled={busy}
         onClick={() => void run({ operation: "inspect" })}
       >
-        설정·주문·제작 조회
+        방문 통계·설정·주문 조회
       </button>
       {data && (
         <>
+          <AnalyticsPanel report={(data.analytics as {funnel?: FunnelReport} | undefined)?.funnel} />
           <label>
             변경·보상 사유
             <input

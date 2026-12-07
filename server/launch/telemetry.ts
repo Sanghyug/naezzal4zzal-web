@@ -1,4 +1,7 @@
 import { videoUsage } from "./costs.ts";
+import { campaignLabel, trafficSources } from "../../src/lib/acquisition.ts";
+import { recordFunnel } from "./funnels.ts";
+import type { FunnelState } from "./funnels.ts";
 import { createHmac, randomUUID } from "node:crypto";
 import { dayKst } from "./domain.ts";
 import type { State } from "./domain.ts";
@@ -15,20 +18,23 @@ export type TelemetryState = {
     events: Record<string, MetricEvent>;
     daily?: Record<string, Record<string, number>>;
     dropped?: number;
+    funnel?: FunnelState;
 };
 // No generic properties, URLs, filenames, errors, prompts, cookies or user profiles.
 const clientEvents = ["visit", "photo_selected", "photo_extraction", "gif_completed", "gif_saved", "invite_shared", "media_shared"];
-const values: Record<string, readonly string[]> = { trafficSource: ["direct", "search", "kakao", "social", "other"], source: ["direct", "search", "kakao", "social", "other", "camera", "upload"], style: ["gif", "memory", "drawing", "video"], outcome: ["success", "failure", "opened", "confirmed"], method: ["native", "kakao", "clipboard", "web", "manual"] };
+const values: Record<string, readonly string[]> = { trafficSource: trafficSources, source: [...trafficSources, "camera", "upload"], analyticsVersion: ["2"], style: ["gif", "memory", "drawing", "video"], outcome: ["success", "failure", "opened", "confirmed"], method: ["native", "kakao", "clipboard", "web", "manual"] };
 export function clientMetric(event: unknown, properties: unknown) {
     if (typeof event !== "string" || !clientEvents.includes(event))
         return null;
     const clean: Record<string, string | boolean> = {};
     if (properties && typeof properties === "object" && !Array.isArray(properties)) {
         for (const [k, v] of Object.entries(properties)) {
-            if (k === "invited" && typeof v === "boolean")
+            if ((k === "invited" || k === "isTest") && typeof v === "boolean")
                 clean[k] = v;
-            else if (k === "visitSession" && typeof v === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(v))
+            else if ((k === "visitSession" || k === "eventId") && typeof v === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(v))
                 clean[k] = v;
+            else if (["campaign", "medium", "content"].includes(k) && campaignLabel(v))
+                clean[k] = campaignLabel(v);
             else if (k === "sequence" && typeof v === "string" && /^[1-9][0-9]{0,5}$/.test(v))
                 clean[k] = v;
             else if (typeof v === "string" && Object.hasOwn(values,k) && values[k].includes(v))
@@ -49,6 +55,8 @@ export function recordMetric(s: State, event: string, subject: string, propertie
         delete events[oldest.id];
     }
     events[id] = { id, event, subject, properties, at: Date.now() };
+    recordFunnel(s.telemetry!, events[id]);
+    if (properties.isTest === true) return;
     const daily = (s.telemetry!.daily ??= {});
     const counts = (daily[dayKst(Date.now())] ??= {});
     counts[event] = (counts[event] || 0) + 1;
