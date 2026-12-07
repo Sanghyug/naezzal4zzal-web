@@ -17,8 +17,8 @@ export type TelemetryState = {
     dropped?: number;
 };
 // No generic properties, URLs, filenames, errors, prompts, cookies or user profiles.
-const clientEvents = ["visit", "photo_selected", "photo_extraction", "gif_completed", "invite_shared", "media_shared"];
-const values: Record<string, readonly string[]> = { source: ["direct", "search", "kakao", "social", "other", "camera", "upload"], style: ["gif", "memory", "drawing", "video"], outcome: ["success", "failure", "opened", "confirmed"], method: ["native", "kakao", "clipboard", "web", "manual"] };
+const clientEvents = ["visit", "photo_selected", "photo_extraction", "gif_completed", "gif_saved", "invite_shared", "media_shared"];
+const values: Record<string, readonly string[]> = { trafficSource: ["direct", "search", "kakao", "social", "other"], source: ["direct", "search", "kakao", "social", "other", "camera", "upload"], style: ["gif", "memory", "drawing", "video"], outcome: ["success", "failure", "opened", "confirmed"], method: ["native", "kakao", "clipboard", "web", "manual"] };
 export function clientMetric(event: unknown, properties: unknown) {
     if (typeof event !== "string" || !clientEvents.includes(event))
         return null;
@@ -26,6 +26,10 @@ export function clientMetric(event: unknown, properties: unknown) {
     if (properties && typeof properties === "object" && !Array.isArray(properties)) {
         for (const [k, v] of Object.entries(properties)) {
             if (k === "invited" && typeof v === "boolean")
+                clean[k] = v;
+            else if (k === "visitSession" && typeof v === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(v))
+                clean[k] = v;
+            else if (k === "sequence" && typeof v === "string" && /^[1-9][0-9]{0,5}$/.test(v))
                 clean[k] = v;
             else if (typeof v === "string" && Object.hasOwn(values,k) && values[k].includes(v))
                 clean[k] = v;
@@ -48,7 +52,7 @@ export function recordMetric(s: State, event: string, subject: string, propertie
     const daily = (s.telemetry!.daily ??= {});
     const counts = (daily[dayKst(Date.now())] ??= {});
     counts[event] = (counts[event] || 0) + 1;
-    for (const key of ["source", "style", "outcome", "method", "purchase"])
+    for (const key of ["source", "trafficSource", "style", "outcome", "method", "purchase"])
         if (properties[key] !== undefined) {
             const dimension = event + ":" + key + ":" + properties[key];
             counts[dimension] = (counts[dimension] || 0) + 1;

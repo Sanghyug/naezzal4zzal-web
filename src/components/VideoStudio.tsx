@@ -10,8 +10,15 @@ const jobKey = "naezzal4zzal-video-job";
 const requestKey = "naezzal4zzal-video-request";
 function storedToken() { try { return sessionStorage.getItem(jobKey) || ""; } catch { return ""; } }
 export default function VideoStudio(props: { personCount?: number; workId: string; ready: boolean; getImages: () => Promise<string[]>; memo: string }) {
-  const { account } = useLaunch();
+  const { account, config } = useLaunch();
   const [creditOpen, setCreditOpen] = useState(() => sessionStorage.getItem(`nz-video-open:${props.workId}`) === "1");
+  if (launchEnabled && config?.aiRestricted && !account?.aiAllowed) {
+    return <section className="nz-video nz-video-editor" aria-label="AI 영상 준비 중">
+      <header className="nz-production-heading">
+        <div><h3>AI 영상 준비 중</h3><p>공개되면 사진 속 순간을 짧은 영상으로 만들 수 있어요.</p></div>
+      </header>
+    </section>;
+  }
   return launchEnabled ? <CreditVideoStudio key={account?.user.id || 'guest'} {...props} open={creditOpen} onToggle={() => {
     sessionStorage.setItem(`nz-video-open:${props.workId}`, creditOpen ? "0" : "1");
     setCreditOpen(!creditOpen);

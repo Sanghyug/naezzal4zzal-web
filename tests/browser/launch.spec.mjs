@@ -116,12 +116,9 @@ async function upload(page, navigate = true) {
       mimeType: "image/png",
       buffer: Buffer.from(data, "base64"),
     });
-  await page
-    .getByRole("button", { name: "사진 전송 없이 직접 맞추기" })
-    .click();
-  await page
-    .getByRole("button", { name: "세로 네 컷으로 다시 맞추기" })
-    .click();
+  await page.route('**/api/extract-cells', route => route.fulfill({ json: { layout: '1x4', cells: [0, 1, 2, 3].map(i => ({ x: 350, y: 10 + i * 250, width: 300, height: 230 })) } }));
+  await page.getByRole("button", { name: "사진 전송에 동의하고 AI로 찾기" }).click();
+  await expect(page.getByRole("heading", { name: "AI가 찾은 네 컷" })).toBeVisible();
 }
 async function login(page, alias) {
   await page.getByLabel("체험 계정 이름").fill(alias);
@@ -312,12 +309,9 @@ test("simulated KakaoTalk invite GIF then email-less Kakao OAuth rewards inviter
       mimeType: "image/png",
       buffer: Buffer.from(data, "base64"),
     });
-  await friend
-    .getByRole("button", { name: "사진 전송 없이 직접 맞추기" })
-    .click();
-  await friend
-    .getByRole("button", { name: "세로 네 컷으로 다시 맞추기" })
-    .click();
+  await friend.route('**/api/extract-cells', route => route.fulfill({ json: { layout: '1x4', cells: [0, 1, 2, 3].map(i => ({ x: 350, y: 10 + i * 250, width: 300, height: 230 })) } }));
+  await friend.getByRole("button", { name: "사진 전송에 동의하고 AI로 찾기" }).click();
+  await expect(friend.getByRole("heading", { name: "AI가 찾은 네 컷" })).toBeVisible();
   await friend
     .getByRole("button", { name: "움짤 만들기", exact: true })
     .click();

@@ -12,7 +12,7 @@ import { loadImage } from "../lib/loadImage";
 import CropSelector from "./CropSelector";
 import { saveGalleryItem } from "../lib/galleryStore";
 import { launchEnabled, saveDraft, beginInviteRender } from "../lib/launch";
-import { useLaunch, type EditorDraft } from "../lib/launch";
+import { type EditorDraft } from "../lib/launch";
 import InviteCompletion from "./InviteCompletion";
 
 type CutPreviewProps = {
@@ -79,9 +79,7 @@ function CutPreview({ imageUrl, workId, onBack, initialDraft }: CutPreviewProps)
   const unlockedFrames = getUnlockedFrames(shareCount);
   const [selectedFrame, setSelectedFrame] = useState<FrameType>(initialDraft?.selectedFrame || "basic");
 
-  const { config, account } = useLaunch();
-  const [aiNotice, setAiNotice] = useState(false);
-  const [useAI, setUseAI] = useState<boolean | null>(initialDraft?.sourceUrl ? false : null);
+  const [analysisAttempt, setAnalysisAttempt] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [savedGif, setSavedGif] = useState<string | null>(null);
   useEffect(() => {
@@ -90,7 +88,7 @@ function CutPreview({ imageUrl, workId, onBack, initialDraft }: CutPreviewProps)
 
   useEffect(() => {
     if (initialDraft?.sourceUrl) return;
-    if (useAI === null) return;
+    if (analysisAttempt === 0) return;
     let cancelled = false;
     const controller = new AbortController();
     let timer: number | undefined;
@@ -103,48 +101,40 @@ function CutPreview({ imageUrl, workId, onBack, initialDraft }: CutPreviewProps)
         if (cancelled) return;
         let { width, height } = image;
         let prepared = enhanced;
-        let detected: CellRect[] = [];
-        let detectedPeople = 0;
-        let analysisError = "";
-        if (useAI) {
-          setMessage("AI가 사진 네 장의 테두리를 각각 찾고 있어요.");
-          timer = window.setTimeout(() => controller.abort(), 25000);
-          try {
-            const result = await extractCells(enhanced, width, height, controller.signal);
-            detected = result.cells;
-            detectedPeople = result.personCount || 0;
-            track("photo_extraction",{outcome:detected.length===4 ? "success":"failure"});
-            if (result.sourceUrl) {
-              const corrected = await loadImage(result.sourceUrl);
-              prepared = result.sourceUrl;
-              ({ width, height } = corrected);
-            }
-          }
-          catch { track("photo_extraction",{outcome:"failure"}); analysisError = "자동 분석을 완료하지 못했어요. 아래 칸을 직접 맞춰주세요."; }
-          finally { window.clearTimeout(timer); }
+        setMessage("AI가 사진 네 장의 테두리를 각각 찾고 있어요.");
+        timer = window.setTimeout(() => controller.abort(), 25000);
+        const result = await extractCells(enhanced, width, height, controller.signal);
+        if (result.sourceUrl) {
+          const corrected = await loadImage(result.sourceUrl);
+          prepared = result.sourceUrl;
+          ({ width, height } = corrected);
         }
         if (cancelled) return;
-        const found = detected.length === 4;
-        setPersonCount(found ? detectedPeople : 0);
+        if (result.cells.length !== 4) {
+          throw new Error("네 컷의 경계를 찾지 못했어요. 종이 테두리까지 잘 보이는 사진으로 다시 시도해주세요.");
+        }
+        track("photo_extraction", { outcome: "success" });
+        setPersonCount(result.personCount || 0);
         setSourceUrl(prepared);
         setRectified(prepared !== enhanced);
         setSourceSize({ width, height });
-        setCells(found ? detected : createLayoutCells(height / width > 1.8 ? "1x4" : "2x2", width, height));
+        setCells(result.cells);
         const initial = Array.from({ length: 4 }, () => ({ x: 0, y: 0, scale: 1, rotate: 0 }));
         adjustsRef.current = initial;
         setAdjusts(initial);
-        setStatus(found ? "success" : "fallback");
-        setMessage(found ? "AI가 인화지 안의 네 사진을 찾았어요. 종이 여백과 배경이 제외됐는지 확인해주세요." : analysisError || (useAI ? "AI가 네 사진의 경계를 확실하게 찾지 못했어요. 아래 칸은 직접 맞추기용 임시 배치입니다." : "사진은 전송하지 않았어요. 아래 칸은 인식 결과가 아닌 직접 맞추기용 임시 배치입니다."));
+        setStatus("success");
+        setMessage("AI가 인화지 안의 네 사진을 찾았어요. 종이 여백과 배경이 제외됐는지 확인해주세요.");
       } catch (error) {
         if (!cancelled) {
+          track("photo_extraction", { outcome: "failure" });
           setStatus("error");
-          setMessage(error instanceof Error ? error.message : "사진을 읽지 못했어요. 다른 사진으로 다시 시도해주세요.");
+          setMessage(controller.signal.aborted ? "분석 시간이 초과됐어요. 다시 시도해주세요." : error instanceof Error ? error.message : "사진을 읽지 못했어요. 다른 사진으로 다시 시도해주세요.");
         }
       }
     }
     void generateCells();
     return () => { cancelled = true; controller.abort(); window.clearTimeout(timer); };
-  }, [imageUrl, useAI, initialDraft]);
+  }, [imageUrl, analysisAttempt, initialDraft]);
 
   const restoreOriginalPhoto = async () => {
     try {
@@ -603,6 +593,7 @@ function CutPreview({ imageUrl, workId, onBack, initialDraft }: CutPreviewProps)
       const saved = await saveGalleryItem(gifUrl, memo, currentStyleName);
       URL.revokeObjectURL(saved.gifUrl);
       setSavedGif(gifUrl);
+      track("gif_saved", { style: "gif", outcome: "success" });
       alert("내 보관함에 저장했어요 💗");
     } catch (error) {
       console.error(error);
@@ -641,7 +632,7 @@ function CutPreview({ imageUrl, workId, onBack, initialDraft }: CutPreviewProps)
             minHeight: "34px",
           }}
         >
-          {useAI === null ? "네 컷 사진 준비" : status === "loading" ? (
+          {analysisAttempt === 0 && !initialDraft?.sourceUrl ? "네 컷 사진 준비" : status === "loading" ? (
             <>
               이미지 추출 중
               <LoadingDots />
@@ -668,22 +659,20 @@ function CutPreview({ imageUrl, workId, onBack, initialDraft }: CutPreviewProps)
             fontWeight: 600,
           }}
         >
-          {useAI === null ? "자동으로 찾거나, 직접 테두리를 맞출 수 있어요." : status !== "success" || initialDraft ? message : null}
+          {analysisAttempt === 0 && !initialDraft?.sourceUrl ? "AI가 네 컷을 찾아 순서대로 정렬해요." : status !== "success" || initialDraft ? message : null}
         </div>
 
-        {useAI === null && (
+        {analysisAttempt === 0 && !initialDraft?.sourceUrl && (
           <div style={{ padding: 16, background: "#fff4f8", borderRadius: 16, lineHeight: 1.7 }}>
-            <strong>네 컷을 어떻게 찾을까요?</strong>
-            <p>AI 자동 인식을 선택하면 이 사진 한 장을 분석 서버와 OpenAI에 보내 사진의 위치를 찾습니다. 메모와 보관함은 보내지 않아요. 전송을 원하지 않으면 직접 맞추기를 선택해주세요.</p>
-            <button onClick={() => {
-              if (config?.aiRestricted && !account?.aiAllowed) setAiNotice(true);
-              else setUseAI(true);
-            }} style={primarySubButtonStyle}>사진 전송에 동의하고 AI로 찾기</button>
-            {aiNotice && config?.aiRestricted && !account?.aiAllowed && <p role="status">AI 기능은 현재 출시 준비 중이에요.</p>}
-            <button onClick={() => setUseAI(false)} style={secondaryButtonStyle}>사진 전송 없이 직접 맞추기</button>
+            <strong>무료 GIF용 네 컷 찾기</strong>
+            <p>네 컷의 위치를 찾기 위해 크기를 줄인 사진 한 장을 앱 분석 서버와 OpenAI에 보냅니다. 메모와 보관함은 보내지 않아요.</p>
+            <button onClick={() => setAnalysisAttempt(1)} style={primarySubButtonStyle}>사진 전송에 동의하고 AI로 찾기</button>
           </div>
         )}
-        {useAI !== null && status === "loading" && <button onClick={() => { setUseAI(false); }} style={smallButtonStyle}>AI 기다리지 않고 직접 맞추기</button>}
+        {status === "error" && <button onClick={() => {
+          setStatus("loading");
+          setAnalysisAttempt((attempt) => attempt + 1);
+        }} style={primarySubButtonStyle}>같은 사진으로 다시 분석</button>}
         {status !== "success" && sourceUrl && cells.length > 0 && (
           <CropSelector sourceUrl={sourceUrl} sourceSize={sourceSize} cells={cells}
             onChange={(next) => { setCells(next); resetAllAdjusts(); }}

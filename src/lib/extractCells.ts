@@ -35,9 +35,9 @@ export async function extractCells(image: string, width: number, height: number,
     method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
     body: JSON.stringify({ image: visionImage }), signal,
   });
-  if (response.status === 503) throw new Error("AI 연결 설정이 아직 완료되지 않았어요. 아래 칸은 직접 맞추기용 임시 배치입니다.");
-  if (!response.ok) throw new Error("AI 서버에 연결하지 못했어요. 아래 칸은 AI 인식 결과가 아닌 임시 배치입니다.");
-  if (!response.headers.get("content-type")?.includes("application/json")) throw new Error("AI 분석 서버가 연결되지 않았어요. 아래 칸은 직접 맞추기용 임시 배치입니다.");
+  if (response.status === 503) throw new Error("AI 연결 설정이 아직 완료되지 않았어요. 잠시 후 다시 시도해주세요.");
+  if (!response.ok) throw new Error("AI 서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.");
+  if (!response.headers.get("content-type")?.includes("application/json")) throw new Error("AI 분석 서버가 연결되지 않았어요. 잠시 후 다시 시도해주세요.");
   const result = await response.json();
   const personCount = [1,2,3,4].includes(result.personCount) ? Number(result.personCount) : 0;
   const normalized = validateCells(result.cells, 1000, 1000);

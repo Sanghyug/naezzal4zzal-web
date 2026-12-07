@@ -20,7 +20,7 @@ export default async function handler(req: Request, res: Response) {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  if (process.env.LAUNCH_PREVIEW_SAFE === "1" && process.env.ENABLE_LIVE_EXTRACTION !== "1") return res.status(503).json({ error: "출시 미리보기에서는 실제 AI 분석을 호출하지 않아요. 직접 맞추기로 계속해주세요." });
+  if (process.env.LAUNCH_PREVIEW_SAFE === "1" && process.env.ENABLE_LIVE_EXTRACTION !== "1") return res.status(503).json({ error: "출시 미리보기에서는 실제 AI 분석을 호출하지 않아요." });
   const image = req.body?.image;
   if (typeof image !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(image)) return res.status(400).json({ error: "A base64 image is required" });
   if (image.length > 4_000_000) return res.status(413).json({ error: "Image too large" });
@@ -32,7 +32,9 @@ export default async function handler(req: Request, res: Response) {
     try {
       const r = await runtime();
       if (r.demo || process.env.ENABLE_LIVE_EXTRACTION !== "1") return res.status(503).json({error:"테스트 환경에서는 실제 AI 분석을 호출하지 않아요."});
-      if (aiAccessRestricted()) {
+      const publicGifExtraction = process.env.VERCEL_ENV === "production" &&
+        process.env.LAUNCH_OFFICIAL_DOMAIN === "4zzal.com";
+      if (aiAccessRestricted() && !publicGifExtraction) {
         const auth = req.headers.authorization;
         const identity = typeof auth === "string" && auth.startsWith("Bearer ")
           ? await r.auth(auth.slice(7)) : undefined;
@@ -49,7 +51,7 @@ export default async function handler(req: Request, res: Response) {
       });
     } catch (error) {
       if (error instanceof RuleError) return res.status(error.status).json({ error: error.message });
-      return res.status(503).json({error:"AI 분석 한도 또는 연결을 확인해주세요. 직접 맞추기는 계속 사용할 수 있어요."});
+      return res.status(503).json({error:"AI 분석 한도 또는 연결을 확인해주세요."});
     }
   }
   const rect = { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" }, height: { type: "number" } }, required: ["x", "y", "width", "height"], additionalProperties: false };
@@ -83,5 +85,5 @@ export default async function handler(req: Request, res: Response) {
     if (process.env.VISION_DIAGNOSTICS === "1") console.info("vision_geometry", JSON.stringify({model: data.model, layout: parsed.layout, cells: parsed.cells}));
     const valid = cells.length === 4 && ["1x4", "2x2"].includes(parsed.layout);
     return res.status(200).json({ personCount: valid && [1,2,3,4].includes(parsed.person_count) ? parsed.person_count : 0, layout: valid ? parsed.layout : "unknown", cells: valid ? cells : [], corners: valid && Array.isArray(parsed.corners) ? parsed.corners : [], model: data.model, reason: valid ? "detected" : parsed.layout === "unknown" ? "not_found" : "invalid_geometry" });
-  } catch { return res.status(502).json({ error: "AI analysis failed; manual editing is available" }); }
+  } catch { return res.status(502).json({ error: "AI analysis failed" }); }
 }

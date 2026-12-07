@@ -6,7 +6,7 @@ export default function LaunchPolicies({ onBack, sectionPrefix = "nz-policy" }: 
   return (
     <article className="nz-account" aria-label="이용과 개인정보 안내">
       <h2>내짤4짤 이용 안내</h2>
-      <p>적용일 · 2026년 11월 26일</p>
+      <p>적용일 · 2026년 12월 7일</p>
       <h3 id={sectionPrefix + "-product"}>상품과 제공 방식</h3>
       <p>{BUSINESS.name}(대표 {BUSINESS.representative})이 내짤4짤을 운영합니다. 이 안내는 서비스 이용, 크레딧, 환불 및 개인정보 처리에 관한 내용을 담고 있어요.</p>
       {config && config.paymentMode !== "live" && <p>현재 테스트 운영 중이며 실제 결제금액은 청구되지 않아요. 아래 가격은 유료 판매를 시작할 때 적용할 예정인 상품 안내예요.</p>}
@@ -49,7 +49,7 @@ export default function LaunchPolicies({ onBack, sectionPrefix = "nz-policy" }: 
       <p>
         카카오 로그인을 Supabase 인증으로 확인하고, 계정 식별자·중복 선물 방지용
         식별 해시·크레딧 장부·구매·제작·초대 기록을 서버 DB에서 관리해요.
-        카드정보는 직접 저장하지 않고 결제대행사 토스페이먼츠가 처리해요.
+        카드정보는 내짤4짤에 직접 저장하지 않아요. 유료 결제는 준비 중이며 결제수단은 판매 시작 때 안내할게요.
       </p>
       <p>
         실사 영상은 편집한 네 사진을 OpenAI에 보내 동작을 설명받고 첫 사진과

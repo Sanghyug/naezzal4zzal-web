@@ -23,6 +23,17 @@ test('analytics strict properties and hashed payload cannot transmit images, ema
  const clean=clientMetric('photo_selected',dirty);assert.deepEqual(clean.properties,{source:'upload',style:'memory'});assert.equal(clientMetric('private@example.test',dirty),null);
  const payload=capturePayload([{id:'entry-secret',subject:'raw-user-secret',at,event:clean.event,properties:clean.properties}],'project-key','secret');const text=JSON.stringify(payload);for(const forbidden of ['private@example.test','base64','raw-user-secret','entry-secret','?code='])assert.equal(text.includes(forbidden),false);assert.equal(payload.batch[0].properties.$process_person_profile,false);assert.equal(payload.batch[0].properties.$ip,null);
 });
+test('search actions keep an anonymous visit and order without recording the search URL', () => {
+  const visitSession = '7c5f236a-d36a-40b7-bcb6-524e055ea008';
+  const properties = { source: 'upload', trafficSource: 'search', visitSession, sequence: '2' };
+  assert.deepEqual(clientMetric('photo_selected', { ...properties, referrer: 'https://google.com/search?q=private' }), {
+    event: 'photo_selected', properties,
+  });
+  assert.deepEqual(clientMetric('gif_saved', { visitSession: 'user@example.com', sequence: '-1' }).properties, {});
+  const state = initialState();
+  recordMetric(state, 'photo_selected', 'signed-visit', properties);
+  assert.equal(state.telemetry.daily[dayKst(Date.now())]['photo_selected:trafficSource:search'], 1);
+});
 test('dedicated PostHog destination refuses ChantKPop and disabled config makes zero requests',async()=>{
  const saved={...process.env};const oldFetch=global.fetch;let calls=0;global.fetch=async()=>{calls++;throw Error('not allowed');};try{process.env.POSTHOG_ENABLED='1';process.env.POSTHOG_PROJECT_ID='737937';process.env.POSTHOG_4ZZAL_KEY='test';assert.equal(analyticsReady(),false);await flushMetrics({tx:async()=>{throw Error('must not read');}},'secret');assert.equal(calls,0);}finally{process.env=saved;global.fetch=oldFetch;}
 });

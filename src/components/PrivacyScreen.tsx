@@ -14,16 +14,17 @@ export default function PrivacyScreen({onBack}: {onBack: () => void}) {
     <a href="https://www.heygen.com/privacy" target="_blank" rel="noreferrer">HeyGen 개인정보 안내</a>
     <h2 style={{fontSize: 18}}>공유 보상</h2>
     <p>공유 횟수와 열린 GIF 스타일·프레임은 현재 기기의 브라우저에 저장됩니다. 편집 화면과 보관함에서 공유한 기록을 함께 사용합니다. 공유 메뉴 완료 또는 파일을 친구에게 보냈다는 직접 확인을 기준으로 기록하며, 상대방의 실제 수신 여부를 확인하지 않습니다. 공유 취소와 다운로드만으로는 보상이 열리지 않습니다.</p>
-    <h2 style={{fontSize: 18}}>사진을 보내지 않는 방법</h2>
-    <p>‘사진 전송 없이 직접 맞추기’를 선택하고 AI 영상 제작을 시작하지 않으면 사진을 외부로 보내지 않고 기기 안에서 편집하고 GIF를 만들 수 있습니다.</p>
+    <h2 style={{fontSize: 18}}>GIF 제작 위치</h2>
+    <p>AI가 사진의 위치를 찾은 뒤 기본 GIF는 기기 안에서 만듭니다.</p>
     <h2 style={{fontSize: 18}}>보관과 삭제</h2>
     <p>완성한 GIF·영상과 메모는 이 기기의 앱 또는 브라우저 안에 저장됩니다. 보관함에서 항목을 삭제할 수 있습니다. 앱 삭제, 브라우저 데이터 삭제, 기기 변경 시 사라질 수 있으니 소중한 파일은 ‘기기에 저장하기’로 따로 보관해주세요. 공유를 선택하면 선택한 다른 앱으로 GIF가 전달됩니다.</p>
     <h2 style={{fontSize: 18}}>개인정보 보호책임자 및 문의</h2>
+    <p>이용 흐름을 개선하기 위해 임의 방문 번호로 유입 유형과 사진 선택, GIF 제작, 공유 확인 등 기능 이용 기록을 연결합니다. 이 분석 기록에는 사진 파일이나 검색어를 담지 않습니다.</p>
     <p>개인정보 보호책임자: {BUSINESS.name} 대표 {BUSINESS.representative}</p>
     <p>서비스 문의와 개인정보 열람·정정·삭제·처리정지, 동의 철회 및 계정 탈퇴 요청은 <a href={supportMailto("내짤4짤 개인정보·서비스 문의")}>{BUSINESS.supportEmail}</a>로 보내주세요. 요청 내용을 확인하고 필요한 경우 본인 확인을 거쳐 처리 결과를 안내합니다.</p>
     <h2 style={{fontSize: 18}}>서비스 운영자</h2>
     <BusinessInfo />
-    <p>적용일 · 2026년 11월 24일</p>
+    <p>적용일 · 2026년 12월 7일</p>
     <button onClick={onBack} style={{padding: 14, width: "100%"}}>돌아가기</button>
   </main>;
 }

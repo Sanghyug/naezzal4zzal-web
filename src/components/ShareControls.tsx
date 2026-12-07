@@ -37,7 +37,9 @@ export default function ShareControls({ url, video = false }: { url: string; vid
     lock.current = true; setBusy(true); setPending(false); pendingRef.current = false; setMessage("");
     try {
       // file is prepared before this click so navigator.share retains user activation.
-      const result = await shareMediaFile(file, "");
+      const resultPromise = shareMediaFile(file, "");
+      track("media_shared", { style: video ? "video" : "gif", outcome: "opened" });
+      const result = await resultPromise;
       if (result === "shared") reward();
       else { pendingRef.current = true; setPending(true); setMessage(result === "downloaded" ? "내려받은 파일을 카카오톡 등으로 친구에게 보낸 뒤 아래에서 확인해주세요. 다운로드만으로는 보상이 열리지 않아요." : "공유 완료 여부를 기기에서 알려주지 않았어요. 친구에게 보냈다면 아래에서 확인해주세요."); }
     } catch (error) {

@@ -1,12 +1,13 @@
 import {readFileSync} from "node:fs";
 import {test,expect} from '@playwright/test';
 async function upload(page) {
+ await page.route('**/api/extract-cells', route => route.fulfill({ json: { layout: '1x4', cells: [0, 1, 2, 3].map(i => ({ x: 350, y: 10 + i * 250, width: 300, height: 230 })) } }));
  await page.goto('/');
  await page.getByRole('button',{name:'🖼️ 불러오기'}).waitFor();
  const data=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=1200;const ctx=c.getContext('2d');['#e35555','#55a566','#5577dd','#e9bd49'].forEach((color,i)=>{ctx.fillStyle=color;ctx.fillRect(0,i*300,400,300)});return c.toDataURL('image/png').split(',')[1]});
  await page.locator('input[type=file]').nth(1).setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
- await page.getByRole('button',{name:'사진 전송 없이 직접 맞추기'}).click();
- await page.getByRole('heading',{name:'직접 맞추기 · 임시 배치'}).waitFor();
+ await page.getByRole('button',{name:'사진 전송에 동의하고 AI로 찾기'}).click();
+ await page.getByRole('heading',{name:'AI가 찾은 네 컷'}).waitFor();
 }
 async function gif(page) {
  await page.getByRole('button',{name:'움짤 만들기',exact:true}).click();
