@@ -1,3 +1,4 @@
+import { officialAppUrl, shareAppCard } from "../lib/appInvite";
 import { track } from "../lib/analytics";
 import { useEffect, useRef, useState } from "react";
 import { downloadMediaFile, saveMediaFile, shareMediaFile } from "../lib/shareGif";
@@ -8,6 +9,7 @@ export default function ShareControls({ url, video = false }: { url: string; vid
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
+  const [cardMessage, setCardMessage] = useState("");
   const [retry, setRetry] = useState(0);
   const lock = useRef(false);
   const pendingRef = useRef(false);
@@ -16,7 +18,7 @@ export default function ShareControls({ url, video = false }: { url: string; vid
     let active = true; const controller = new AbortController();
     // Reset a previous file while this asynchronous URL load starts.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setFile(null); setMessage(""); setPending(false); pendingRef.current = false;
+    setFile(null); setMessage(""); setCardMessage(""); setPending(false); pendingRef.current = false;
     fetch(url, {signal: controller.signal}).then(async response => {
       if (!response.ok) throw new Error();
       const blob = await response.blob();
@@ -37,7 +39,7 @@ export default function ShareControls({ url, video = false }: { url: string; vid
     lock.current = true; setBusy(true); setPending(false); pendingRef.current = false; setMessage("");
     try {
       // file is prepared before this click so navigator.share retains user activation.
-      const resultPromise = shareMediaFile(file, "");
+      const resultPromise = shareMediaFile(file, video ? "" : "나도 네컷사진을 무료 움짤로 만들기\n" + officialAppUrl);
       track("media_shared", { style: video ? "video" : "gif", outcome: "opened" });
       const result = await resultPromise;
       if (result === "shared") reward();
@@ -52,6 +54,20 @@ export default function ShareControls({ url, video = false }: { url: string; vid
       <button onClick={share} disabled={!file || busy} style={{...button,background:"#ff4f87",opacity:!file || busy ? 0.6 : 1}}>{busy ? "공유 중..." : "공유하기"}</button>
       <button onClick={async()=>{if(!file||lock.current)return;lock.current=true;setBusy(true);try{await saveMediaFile(file);}catch{setMessage("파일을 저장하지 못했어요.");}finally{lock.current=false;setBusy(false);}}} disabled={!file || busy} style={{...button,background:"#b88cff"}}>기기에 저장하기</button>
     </div>
+    {!video && (
+      <button
+        onClick={async () => {
+          if (lock.current) return;
+          lock.current = true;
+          setBusy(true);
+          try { setCardMessage(await shareAppCard()); }
+          finally { lock.current = false; setBusy(false); }
+        }}
+        disabled={busy}
+        style={{ ...button, background: "#795664", width: "100%", marginTop: 8 }}
+      >앱 링크 카드 보내기</button>
+    )}
+    {cardMessage && <p role="status" style={{fontSize:13,color:"#795664"}}>{cardMessage}</p>}
     {pending && <div style={{padding:12,background:"#fff4f8",borderRadius:14,marginTop:10}}>
       <p style={{fontSize:13,lineHeight:1.6}}>{message}</p>
       <button style={{...button,background:"#ff4f87",width:"100%"}} onClick={()=>{if(!pendingRef.current)return;pendingRef.current=false;setPending(false);reward();}}>친구에게 보냈어요 · 보상 받기</button>

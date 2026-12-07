@@ -20,14 +20,19 @@ test('cancel does not reward; six successful shares unlock styles and frames; ga
  await page.addInitScript(()=>{
   window.testShareMode='cancel';window.sharedTypes=[];
   Object.defineProperty(navigator,'canShare',{value:()=>true,configurable:true});
-  Object.defineProperty(navigator,'share',{value:async data=>{if(window.testShareMode==='cancel')throw new DOMException('cancel','AbortError');window.sharedTypes.push(data.files[0].type)},configurable:true});
+  Object.defineProperty(navigator,'share',{value:async data=>{if(window.testShareMode==='cancel')throw new DOMException('cancel','AbortError');window.sharedTypes.push({type:data.files?.[0]?.type,text:data.text,url:data.url})},configurable:true});
  });
  await upload(page);await gif(page);
  await page.getByRole('button',{name:'공유하기',exact:true}).click();
  await expect(page.getByText('공유를 취소했어요. 공유 횟수는 그대로예요.')).toBeVisible();
  expect(await page.evaluate(()=>localStorage.getItem('naezzal4zzal-share-count'))).toBeNull();
  await page.evaluate(()=>window.testShareMode='success');
+ await page.getByRole('button',{name:'앱 링크 카드 보내기'}).click();
+ await expect(page.getByText('앱 링크를 공유했어요.')).toBeVisible();
+ expect(await page.evaluate(()=>window.sharedTypes[0].url)).toBe('https://4zzal.com');
+ expect(await page.evaluate(()=>localStorage.getItem('naezzal4zzal-share-count'))).toBeNull();
  for(let i=1;i<=6;i++){await page.getByRole('button',{name:'공유하기',exact:true}).click();await expect(page.getByText(new RegExp('공유 '+i+'회 ·'))).toBeVisible();}
+ expect(await page.evaluate(()=>window.sharedTypes[1])).toEqual({type:'image/gif',text:'나도 네컷사진을 무료 움짤로 만들기\nhttps://4zzal.com'});
  await page.getByRole('button',{name:'다른 스타일로 다시 만들기'}).click();
  await expect(page.getByRole('button',{name:'흔들흔들 GIF',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'샤방샤방 GIF',exact:true})).toBeVisible();
@@ -48,7 +53,11 @@ test('cancel does not reward; six successful shares unlock styles and frames; ga
  expect(await page.evaluate(()=>localStorage.getItem('naezzal4zzal-share-count'))).toBe('7');
 });
 test('download fallback only rewards after explicit sent confirmation, once',async({page})=>{
- await page.addInitScript(()=>Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true}));
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true});
+  Object.defineProperty(navigator,'share',{value:undefined,configurable:true});
+  Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedAppAddress=text}},configurable:true});
+ });
  await upload(page);await gif(page);
  const download=page.waitForEvent('download');
  await page.getByRole('button',{name:'공유하기',exact:true}).click();await download;
@@ -56,6 +65,10 @@ test('download fallback only rewards after explicit sent confirmation, once',asy
  await page.getByRole('button',{name:'아직 보내지 않았어요',exact:true}).click();
  expect(await page.evaluate(()=>localStorage.getItem('naezzal4zzal-share-count'))).toBeNull();
  await page.getByRole('button',{name:'공유하기',exact:true}).click();
+ await page.getByRole('button',{name:'앱 링크 카드 보내기'}).click();
+ await expect(page.getByText(/앱 주소를 복사했어요/)).toBeVisible();
+ expect(await page.evaluate(()=>window.copiedAppAddress)).toBe('https://4zzal.com');
+ expect(await page.evaluate(()=>localStorage.getItem('naezzal4zzal-share-count'))).toBeNull();
  await page.getByRole('button',{name:'친구에게 보냈어요 · 보상 받기'}).click();
  await expect(page.getByText('공유 1회 · 흔들흔들 GIF가 열렸어요 ✨')).toBeVisible();
  expect(await page.evaluate(()=>localStorage.getItem('naezzal4zzal-share-count'))).toBe('1');

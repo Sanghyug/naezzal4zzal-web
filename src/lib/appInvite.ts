@@ -10,6 +10,30 @@ export function appInviteData(account: Account | null, appOrigin = officialAppUr
   const valid = invite?.enabled && invite.code && invite.expires > Date.now();
   return { title: '내짤4짤', text: appInviteText, url: valid ? appOrigin.replace(/\/$/, '') + '/?ref=' + encodeURIComponent(invite.code) : officialAppUrl };
 }
+export async function shareAppCard(): Promise<string> {
+  const data = appInviteData(null);
+  const text = "나도 네컷사진을 무료 움짤로 만들기";
+  try {
+    if (!Capacitor.isNativePlatform()) {
+      try {
+        if (tryKakaoAppShare({ ...data, text })) return "카카오톡에서 앱 링크 카드를 보낼 채팅방을 선택해주세요.";
+      } catch { /* The system share menu can still send the public link. */ }
+    }
+    if (Capacitor.isNativePlatform()) {
+      await Share.share({ ...data, text });
+    } else if (navigator.share) {
+      await navigator.share({ ...data, text });
+    } else {
+      await navigator.clipboard.writeText(data.url);
+      return "앱 주소를 복사했어요. 움짤을 보낸 채팅방에 붙여넣어 보내세요.";
+    }
+    return "앱 링크를 공유했어요.";
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") return "앱 링크 공유를 취소했어요.";
+    return "앱 링크를 공유하지 못했어요. 4zzal.com 주소를 채팅방에 보내주세요.";
+  }
+}
+
 export async function shareAppInvite(account: Account | null, appOrigin = officialAppUrl): Promise<string> {
   const data = appInviteData(account, appOrigin);
   const guidance = !account ? ' 로그인 후 친구를 초대하면 새 친구의 첫 GIF 또는 AI 영상 완성 시 2크레딧을 받을 수 있어요.' : data.url === officialAppUrl ? ' 지금은 유효한 초대 보상 링크가 없어 일반 앱 주소를 공유해요.' : '';

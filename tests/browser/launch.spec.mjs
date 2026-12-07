@@ -165,7 +165,7 @@ test("anonymous editing and GIF survive login/reload; one-credit creation and do
   await page.evaluate(() => { window.capturedShares = []; Object.defineProperties(navigator, { canShare: { configurable: true, value: () => true }, share: { configurable: true, value: async (data) => { capturedShares.push({ text: data.text, names: data.files?.map(file => file.name) }); } } }); });
   await page.getByRole("region", { name: "움짤 제작" }).getByRole("button", { name: "공유하기", exact: true }).click();
   expect((await page.evaluate(() => capturedShares[0])).names).toEqual(["naezzal4zzal.gif"]);
-  expect((await page.evaluate(() => capturedShares[0])).text).toBeUndefined();
+  expect((await page.evaluate(() => capturedShares[0])).text).toContain("https://4zzal.com");
   await page.route("**/api/launch", async route => {
     const body = route.request().postDataJSON();
     if (body?.action === "work") await new Promise(resolve => setTimeout(resolve, 3000));
