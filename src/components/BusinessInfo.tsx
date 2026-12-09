@@ -8,6 +8,7 @@ export default function BusinessInfo({ compact = false }: { compact?: boolean })
       <p>사업자등록번호 {BUSINESS.registrationNumber}</p>
       <p>통신판매업 신고번호 {BUSINESS.mailOrderRegistrationNumber}</p>
       <p>{BUSINESS.address}</p>
+      <p>전화 <a href={`tel:${BUSINESS.supportPhone}`}>{BUSINESS.supportPhone}</a></p>
       <p>문의 <a href={supportMailto()}>{BUSINESS.supportEmail}</a></p>
     </address>
   );
