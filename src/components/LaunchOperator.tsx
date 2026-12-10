@@ -9,6 +9,8 @@ export default function LaunchOperator() {
     [target, setTarget] = useState(""),
     [amount, setAmount] = useState(1),
     [busy, setBusy] = useState(false),
+    [showRawData, setShowRawData] = useState(false),
+    [closed, setClosed] = useState(false),
     [giftLimit,setGiftLimit] = useState(1000),
     [dailyJobs,setDailyJobs] = useState(100),
     [dailyUsd,setDailyUsd] = useState(15),
@@ -18,7 +20,16 @@ export default function LaunchOperator() {
     [usageId,setUsageId] = useState(""),
     [actualUsd,setActualUsd] = useState(0),
     [invoiceReference,setInvoiceReference] = useState("");
-  if (new URLSearchParams(location.search).get("operator") !== "1") return null;
+  if (closed || new URLSearchParams(location.search).get("operator") !== "1") return null;
+  const close = () => {
+    const url = new URL(location.href);
+    url.searchParams.delete("operator");
+    history.replaceState(history.state, "", url);
+    setData(null);
+    setShowRawData(false);
+    setClosed(true);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
   const run = async (body: Record<string, unknown>) => {
     setBusy(true);
     setError("");
@@ -123,11 +134,25 @@ export default function LaunchOperator() {
             보상 지급
           </button>
           <h3>설정과 최근 처리 기록</h3>
+          <button
+            type="button"
+            aria-expanded={showRawData}
+            aria-controls="nz-operator-raw-data"
+            onClick={() => setShowRawData((shown) => !shown)}
+          >
+            {showRawData ? "상세 데이터 접기" : "상세 데이터 보기"}
+          </button>
           <pre
+            id="nz-operator-raw-data"
+            hidden={!showRawData}
+            tabIndex={0}
+            aria-label="설정과 최근 처리 기록 원본"
             style={{
               whiteSpace: "pre-wrap",
               overflowWrap: "anywhere",
               fontSize: 11,
+              maxHeight: 320,
+              overflow: "auto",
             }}
           >
             {JSON.stringify(data, null, 2)}
@@ -135,6 +160,11 @@ export default function LaunchOperator() {
         </>
       )}
       {error && <p role="alert">{error}</p>}
+      <div>
+        <button type="button" disabled={busy} onClick={close}>
+          관리 화면 닫기
+        </button>
+      </div>
     </section>
   );
 }
