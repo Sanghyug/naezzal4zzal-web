@@ -109,8 +109,8 @@ export const relationshipScenes = [
     "min": 4,
     "max": 20,
     "title": "웃음이 멈추지 않아",
-    "description": "서로 이야기하는 듯하다 함께 크게 웃기",
-    "action": "Neighbors turn toward one another as if chatting silently; laughter spreads naturally through the group."
+    "description": "서로 번갈아 바라보며 이야기하다 함께 웃기",
+    "action": "Every visible person joins one shared, friendly conversation within the group. Release the original photo gestures and promptly turn toward a nearby person. Use alternating shared glances: each person looks at one reachable neighbor, then another when the layout allows, with natural listening nods and brief subtle mouth movements directed to those companions. Include people at the edges and in the back row; nobody addresses the camera or speaks alone to the viewer. After the short exchange, ALL people break into warm laughter together on the same shared beat, responding to one another with bright eyes, relaxed open smiles and small natural shoulder movements. Continue exchanging glances within the group while laughing, and finish still sharing the laughter. Keep faces recognizable at gentle three-quarter angles; no extreme head turns or new physical contact. Do not keep the original heart, V-sign or cheek-rest poses frozen throughout. Do not split the scene into unrelated monologues or leave one person looking forward while everyone else interacts."
   },
   {
     "id": "d02",
@@ -141,11 +141,18 @@ export const relationshipScenes = [
     "min": 4,
     "max": 20,
     "title": "골! 다 같이 환호",
-    "description": "긴장하다가 골이 들어간 듯 일제히 환호하기",
-    "action": "All look forward with tense expectant expressions for the first two seconds, as if watching a football match beyond the camera. Then everyone simultaneously cheers with joy, raising their own hands naturally within the frame. No ball, new objects, people, camera motion or collisions."
+    "description": "함께 경기를 지켜보다 골 순간 동시에 환호하기",
+    "action": "Every visible person watches the SAME imaginary football match at a shared off-camera point just above the lens. First release the original heart, V-sign, cheek-rest or other photo gestures and settle the hands naturally. Hold a brief, focused anticipation with closed or slightly parted lips and a small forward lean. At one clear shared goal moment around 2 seconds, ALL people react at once: eyes brighten, mouths open into joyful cheers, shoulders rise and upper bodies make one small celebratory bounce. Where forearms are clearly visible with enough space, lift them once into a compact victory pose, with relaxed fists and at most one small fist pump, then hold the raised celebration. People with hidden or crowded hands celebrate through the same sudden facial and shoulder reaction without inventing hands or blocking faces. Keep the cheering energetic, spontaneous and synchronized at its onset, with natural differences in each person's pose. End in the joyful celebration. This is a goal reaction, not greeting the viewer: no repeated side-to-side waving, fluttering hands beside cheeks, heart poses, staggered individual cheers or a return to the original photo pose. Keep bodies grounded in their original places, preserve all people including back rows, and avoid exaggerated jumping, arm collisions or limb duplication. No ball, screen, new objects, people or camera motion."
   }
 ] as const;
 export type RelationshipScene = typeof relationshipScenes[number];
 export function relationshipScene(id: unknown) { return relationshipScenes.find(s => s.id === id); }
+// Only revised scenes invalidate their analysis cache.
+export function relationshipSceneVersion(id: string) {
+  if (id === "a03") return "relationship-v3-mutual-back-pat";
+  if (id === "d01") return "relationship-v3-shared-laughter";
+  if (id === "d05") return "relationship-v3-shared-goal";
+  return "relationship-v2";
+}
 export const activeSceneIds = ["a03","a01","c04","b01","b04","b02","d01","d04","d05"] as const;
 export function scenesForCount(count: number) { return activeSceneIds.map(id => relationshipScene(id)!).filter(s => count >= s.min && count <= s.max); }

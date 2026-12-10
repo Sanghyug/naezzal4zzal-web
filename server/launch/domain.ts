@@ -9,6 +9,7 @@ export const STYLES = {
   memory: { credits: 1, reserveUsd: 0.16 },
   drawing: { credits: 3, reserveUsd: 0.22 },
 } as const;
+const VIDEO_REQUESTS_PER_HOUR = 10;
 export type Style = keyof typeof STYLES;
 export type Config = {
   gifts: boolean;
@@ -289,13 +290,14 @@ export function rate(
   max: number,
   window: number,
   at: number,
+  limitMessage?: (remainingMs: number) => string,
 ) {
   const r = s.rates[key];
   if (!r || r.until <= at) s.rates[key] = { count: 1, until: at + window };
   else {
     requireRule(
       r.count < max,
-      "요청이 많아요. 잠시 후 다시 시도해주세요.",
+      limitMessage?.(r.until - at) || "요청이 많아요. 잠시 후 다시 시도해주세요.",
       429,
     );
     r.count++;
@@ -637,7 +639,8 @@ export function reserveJob(
     "크레딧이 부족해요. 충전 후 다시 만들어주세요.",
     409,
   );
-  rate(s, "jobs:" + user, 10, 3600000, at);
+  rate(s, "jobs:" + user, VIDEO_REQUESTS_PER_HOUR, 3600000, at,
+    (remainingMs) => `영상 제작은 계정당 1시간에 ${VIDEO_REQUESTS_PER_HOUR}회까지 가능해요. 약 ${Math.max(1, Math.ceil(remainingMs / 60000))}분 후 다시 시도해주세요. 이번 요청의 크레딧은 차감되지 않았어요.`);
   let left: number = rule.credits;
   const allocations: Job["allocations"] = [];
   const lots = Object.values(s.lots)

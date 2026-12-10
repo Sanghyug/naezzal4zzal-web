@@ -462,13 +462,15 @@ test("two same-user same-input jobs coalesce GPT analysis and reuse only that us
   assert.equal(submits, 2);
   assert.equal((await store.tx((s) => balance(s, "a"))).reserved, 2);
 });
-test("only revised todak jobs bypass prior scene analysis; basic and other scenes reuse their cache", async () => {
+test("revised group scenes bypass prior analysis while basic, todak and other scenes reuse their cache", async () => {
   const images = await fixtureImages();
-  for (const scene of [undefined, "a01", "a03"]) {
+  for (const [scene, count] of [[undefined, undefined], ["a01", 2], ["a03", 2], ["d01", 4], ["d05", 4], ["d01", 7], ["d05", 7]]) {
     const dir = await mkdtemp(path.resolve("artifacts/launch/todak-cache-"));
     const store = await sqliteStore(path.join(dir, "db.sqlite"));
     const storage = memoryStorage();
-    const oldFingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? "relationship-v2|" + scene + "|2|" : "") + images.join("|"));
+    const revised = scene === "d01" || scene === "d05";
+    const previousVersion = scene === "a03" ? "relationship-v3-mutual-back-pat" : "relationship-v2";
+    const oldFingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? previousVersion + "|" + scene + "|" + count + "|" : "") + images.join("|"));
     const oldCacheId = "a:" + oldFingerprint + ":" + ANALYSIS_VERSION;
     await storage.put("launch-inputs", "a/old-analysis.json", Buffer.from(JSON.stringify({
       analysis: { anchor_index: 0, motion_prompt_en: "Previous motion." },
@@ -481,24 +483,59 @@ test("only revised todak jobs bypass prior scene analysis; basic and other scene
     let analyses = 0, submittedMotion;
     const provider = {
       kind: "mock",
-      async analyze(receivedImages, receivedScene, count) {
+      async analyze(receivedImages, receivedScene, receivedCount) {
         analyses++;
         assert.deepEqual(receivedImages, images);
-        assert.equal(receivedScene, "a03");
-        assert.equal(count, 2);
-        return { analysis: { anchor_index: 0, motion_prompt_en: "Revised mutual embrace." } };
+        assert.ok(revised);
+        assert.equal(receivedScene, scene);
+        assert.equal(receivedCount, count);
+        return { analysis: { anchor_index: 0, motion_prompt_en: "Revised shared group action." } };
       },
       async submit(_job, _images, motion) { submittedMotion = motion; return "provider-revision"; },
       async status() { return { status: "processing" }; },
     };
     const service = new LaunchService(store, storage, mockPayments(store), provider, true);
-    const job = await service.createJob("a", "revision-check", "memory", images, true, scene, scene ? 2 : undefined);
+    const job = await service.createJob("a", "revision-check", "memory", images, true, scene, count);
     await service.runJob(job.id);
-    assert.equal(analyses, scene === "a03" ? 1 : 0);
-    assert.equal(submittedMotion, scene === "a03" ? "Revised mutual embrace." : "Previous motion.");
+    assert.equal(analyses, revised ? 1 : 0);
+    assert.equal(submittedMotion, revised ? "Revised shared group action." : "Previous motion.");
     assert.equal((await service.jobStatus("a", job.id)).status, "processing");
     assert.equal((await store.read(s => s.cache[oldCacheId])).key, "a/old-analysis.json");
   }
+});
+test("hourly video limit explains wait without charging or extending it; retries and reset boundary are safe", () => {
+  const s = initialState();
+  user(s);
+  s.config.generation = true;
+  grant(s, "a", "free", 40, "test-funds", now, "admin_adjustment");
+  const jobs = [];
+  for (let i = 0; i < 10; i++) {
+    const job = reserveJob(s, "a", "hourly-" + i, "same-images", "memory", now + i * 1000);
+    jobs.push(job);
+    settle(s, job.id, true, now + i * 1000);
+  }
+  const before = JSON.stringify(s);
+  for (let i = 0; i < 3; i++) {
+    assert.throws(() => reserveJob(s, "a", "blocked-request", "seven-people", "memory", now + 54 * 60000 + i * 1000), error => {
+      assert.equal(error.status, 429);
+      assert.match(error.message, /계정당 1시간에 10회/);
+      assert.match(error.message, /약 6분/);
+      assert.match(error.message, /크레딧은 차감되지 않았어요/);
+      return true;
+    });
+    assert.equal(JSON.stringify(s), before);
+  }
+  // A receipt retry still returns the original job, even at the hourly limit.
+  assert.equal(reserveJob(s, "a", "hourly-0", "same-images", "memory", now + 55 * 60000).id, jobs[0].id);
+  assert.equal(JSON.stringify(s), before);
+  assert.throws(() => reserveJob(s, "a", "blocked-request", "seven-people", "memory", now + 3600000 - 1), /약 1분/);
+  assert.equal(JSON.stringify(s), before);
+  const restarted = reserveJob(s, "a", "blocked-request", "seven-people", "memory", now + 3600000);
+  assert.equal(restarted.status, "reserved");
+  assert.equal(Object.keys(s.jobs).length, 11);
+  assert.equal(s.rates["jobs:a"].count, 1);
+  assert.equal(s.rates["jobs:a"].until, now + 7200000);
+  assert.equal(balance(s, "a").reserved, 1);
 });
 test("provider-confirmed failure releases reservations exactly once and never charges downloads", async () => {
   const dir = await mkdtemp(path.resolve("artifacts/launch/failure-")),

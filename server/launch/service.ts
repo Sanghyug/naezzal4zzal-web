@@ -1,6 +1,6 @@
 import { reconcileUsage, costReport } from "./costs.ts";
 import { funnelReport } from "./funnels.ts";
-import { relationshipScene, scenesForCount } from "../../src/lib/relationshipScenes.ts";
+import { relationshipScene, relationshipSceneVersion, scenesForCount } from "../../src/lib/relationshipScenes.ts";
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store.ts";
 import type { Storage } from "./storage.ts";
@@ -247,7 +247,7 @@ export class LaunchService {
     const scene = relationshipScene(sceneId);
     const count = typeof personCount === "number" ? personCount : 0;
     requireRule(sceneId === undefined || sceneId === "" || (style === "memory" && scene && Number.isInteger(count) && scenesForCount(count).some(item=>item.id===scene.id)), "사진 인원수와 상황을 확인해주세요.");
-    const sceneVersion = scene?.id === "a03" ? "relationship-v3-mutual-back-pat" : "relationship-v2";
+    const sceneVersion = scene ? relationshipSceneVersion(scene.id) : "relationship-v2";
     const fingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? sceneVersion + "|" + scene.id + "|" + count + "|" : "") + images.join("|"));
     const job = await this.store.tx((s) => {
       const j = reserveJob(s, user, key, fingerprint, style, Date.now());
