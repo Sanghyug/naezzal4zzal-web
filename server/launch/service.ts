@@ -248,7 +248,9 @@ export class LaunchService {
     const count = typeof personCount === "number" ? personCount : 0;
     requireRule(sceneId === undefined || sceneId === "" || (style === "memory" && scene && Number.isInteger(count) && scenesForCount(count).some(item=>item.id===scene.id)), "사진 인원수와 상황을 확인해주세요.");
     const sceneVersion = scene ? relationshipSceneVersion(scene.id) : "relationship-v2";
-    const fingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? sceneVersion + "|" + scene.id + "|" + count + "|" : "") + images.join("|"));
+    // Each new playful-scene request gets its own draw and analysis; receipt retries keep both.
+    const variant = scene?.id === "d06" ? "request:" + sha(key) + "|" : "";
+    const fingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? sceneVersion + "|" + scene.id + "|" + count + "|" : "") + variant + images.join("|"));
     const job = await this.store.tx((s) => {
       const j = reserveJob(s, user, key, fingerprint, style, Date.now());
       if (scene) { j.scene = scene.id; j.personCount = count; }
@@ -363,7 +365,9 @@ export class LaunchService {
             return;
           } else {
             await patch({ status: "analyzing" });
-            const analysis = await this.video.analyze(images, job.scene, job.personCount);
+            // The server-generated job UUID supplies a stable random draw across worker retries.
+            const performerSeed = job.scene === "d06" ? parseInt(sha(job.id).slice(0, 8), 16) : undefined;
+            const analysis = await this.video.analyze(images, job.scene, job.personCount, performerSeed);
             const analysisKey =
               job.user + "/analysis-" + job.fingerprint + ".json";
             await this.storage.put(

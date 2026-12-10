@@ -462,15 +462,15 @@ test("two same-user same-input jobs coalesce GPT analysis and reuse only that us
   assert.equal(submits, 2);
   assert.equal((await store.tx((s) => balance(s, "a"))).reserved, 2);
 });
-test("new group impression bypasses cheering analysis while basic, todak and other scenes reuse their cache", async () => {
+test("natural group reactions bypass the prior synchronized impression while basic and todak reuse their cache", async () => {
   const images = await fixtureImages();
   for (const [scene, count] of [[undefined, undefined], ["a01", 2], ["a03", 2], ["d01", 4], ["d06", 4], ["d01", 7], ["d06", 7]]) {
     const dir = await mkdtemp(path.resolve("artifacts/launch/todak-cache-"));
     const store = await sqliteStore(path.join(dir, "db.sqlite"));
     const storage = memoryStorage();
     const revised = scene === "d01" || scene === "d06";
-    const previousScene = scene === "d06" ? "d05" : scene;
-    const previousVersion = scene === "a03" ? "relationship-v3-mutual-back-pat" : scene === "d06" ? "relationship-v3-shared-goal" : "relationship-v2";
+    const previousScene = scene;
+    const previousVersion = scene === "a03" ? "relationship-v3-mutual-back-pat" : scene === "d06" ? "relationship-v1-playful-impression" : "relationship-v2";
     const oldFingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? previousVersion + "|" + previousScene + "|" + count + "|" : "") + images.join("|"));
     const oldCacheId = "a:" + oldFingerprint + ":" + ANALYSIS_VERSION;
     await storage.put("launch-inputs", "a/old-analysis.json", Buffer.from(JSON.stringify({
@@ -503,6 +503,50 @@ test("new group impression bypasses cheering analysis while basic, todak and oth
     assert.equal((await service.jobStatus("a", job.id)).status, "processing");
     assert.equal((await store.read(s => s.cache[oldCacheId])).key, "a/old-analysis.json");
   }
+});
+test("new playful jobs draw independently while receipt and worker retries reuse the same job without extra charges", async () => {
+  const dir = await mkdtemp(path.resolve("artifacts/launch/playful-draw-"));
+  const store = await sqliteStore(path.join(dir, "db.sqlite"));
+  const storage = memoryStorage();
+  const images = await fixtureImages();
+  await store.tx(s => { user(s); s.config.generation = true; });
+  const draws = [], submissions = [];
+  const provider = {
+    kind: "mock",
+    async analyze(receivedImages, scene, count, performerSeed) {
+      assert.deepEqual(receivedImages, images);
+      assert.equal(scene, "d06");
+      assert.equal(count, 4);
+      assert.ok(Number.isInteger(performerSeed) && performerSeed >= 0 && performerSeed < 2 ** 32);
+      draws.push(performerSeed);
+      return { analysis: { anchor_index: 0, motion_prompt_en: "Individual reactions for draw " + performerSeed } };
+    },
+    async submit(job, _images, motion) {
+      submissions.push({ id: job.id, motion });
+      return "provider-" + job.id;
+    },
+    async status() { return { status: "processing" }; },
+  };
+  const service = new LaunchService(store, storage, mockPayments(store), provider, true);
+  const first = await service.createJob("a", "first-draw", "memory", images, true, "d06", 4);
+  const receipt = await service.createJob("a", "first-draw", "memory", images, true, "d06", 4);
+  assert.equal(receipt.id, first.id);
+  const second = await service.createJob("a", "second-draw", "memory", images, true, "d06", 4);
+  assert.notEqual(second.id, first.id);
+  assert.notEqual(await store.read(s => s.jobs[first.id].fingerprint), await store.read(s => s.jobs[second.id].fingerprint));
+  await service.runJob(first.id);
+  await service.runJob(second.id);
+  // Reopening the same receipt and polling again must not redraw or resubmit.
+  const resumed = new LaunchService(store, storage, mockPayments(store), provider, true);
+  assert.equal((await resumed.createJob("a", "first-draw", "memory", images, true, "d06", 4)).id, first.id);
+  await resumed.work("a", first.id);
+  await resumed.work("a", second.id);
+  assert.deepEqual(draws, [first, second].map(j => parseInt(sha(j.id).slice(0, 8), 16)));
+  assert.deepEqual(submissions.map(s => s.id), [first.id, second.id]);
+  assert.deepEqual(submissions.map(s => s.motion), draws.map(n => "Individual reactions for draw " + n));
+  assert.equal(await store.read(s => Object.keys(s.jobs).length), 2);
+  assert.equal(await store.read(s => balance(s, "a").reserved), 2);
+  assert.equal(await store.read(s => s.entries.filter(e => e.kind === "generation_reserve").length), 2);
 });
 test("retired cheering rejects new requests without reserving credits and existing jobs can still run", async () => {
   const dir = await mkdtemp(path.resolve("artifacts/launch/retired-scene-"));
