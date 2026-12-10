@@ -55,7 +55,7 @@ export class LaunchService {
     this.aiAccountAllowed = aiAccountAllowed;
   }
   async config() {
-    return this.store.tx((s) => ({
+    return this.store.read((s) => ({
       giftCredits: 4,
       giftLimit: s.config.giftLimit,
       giftAvailable:
@@ -126,7 +126,7 @@ export class LaunchService {
     };
   }
   async account(user: string) {
-    return this.store.tx((s) => this.accountState(s, user));
+    return this.store.read((s) => this.accountState(s, user));
   }
   publicJob(j: Job) {
     const hiddenMock = !this.allowMockVideo && j.providerId?.startsWith("mock-");
@@ -138,7 +138,7 @@ export class LaunchService {
       cost: j.cost,
       created: j.created,
       expires: j.expires,
-      error: j.error,
+      error: j.status === "completed" ? undefined : j.error,
       downloadable:
         j.status === "completed" &&
         Boolean(j.output) &&
@@ -263,12 +263,13 @@ export class LaunchService {
     return this.publicJob(job);
   }
   async jobStatus(user: string, id: string) {
-    return this.store.tx((s) => this.publicJob(jobFor(s, user, id)));
+    return this.store.read((s) => this.publicJob(jobFor(s, user, id)));
   }
   async work(user: string, id: string) {
-    await this.store.tx((s) => jobFor(s, user, id));
+    const before = await this.store.read((s) => this.publicJob(jobFor(s, user, id)));
+    if (["completed", "failed", "review", "unavailable"].includes(before.status)) return before;
     await this.runJob(id);
-    const j = await this.store.tx((s) => structuredClone(jobFor(s, user, id)));
+    const j = await this.store.read((s) => jobFor(s, user, id));
     return this.publicJob(j);
   }
   async runJob(id: string) {
@@ -337,7 +338,7 @@ export class LaunchService {
             motion = a.analysis.motion_prompt_en;
             anchorIndex = a.analysis.anchor_index ?? 0;
           } else if (!cache.createdNow) {
-            const ownerActive = await this.store.tx((s) => {
+            const ownerActive = await this.store.read((s) => {
               const owner = s.jobs[cache.owner || ""];
               return (
                 owner &&
@@ -384,7 +385,7 @@ export class LaunchService {
         requireRule(Number.isInteger(anchorIndex) && anchorIndex >= 0 && anchorIndex < images.length,"대표 사진을 확인해주세요.");
         const providerImages = job.style === "memory" ? [images[anchorIndex], ...images.filter((_,index)=>index!==anchorIndex)] : images;
         providerId = await this.video.submit(job, providerImages, motion);
-        await patch({ providerId, status: "processing" });
+        await patch({ providerId, status: "processing", error: undefined });
       }
       const result = await this.video.status(providerId);
       if (["failed", "cancelled"].includes(result.status)) {
@@ -417,6 +418,7 @@ export class LaunchService {
         );
         j.output = output;
         j.expires = Date.now() + s.config.retentionDays * 86400000;
+        delete j.error;
         settle(s, id, true, Date.now());
       });
       await this.storage.remove("launch-inputs", inputKey).catch(() => {});
@@ -447,7 +449,7 @@ export class LaunchService {
     }
   }
   async file(user: string, id: string) {
-    const j = await this.store.tx((s) => structuredClone(jobFor(s, user, id)));
+    const j = await this.store.read((s) => jobFor(s, user, id));
     requireRule(
       j.status === "completed" &&
         (this.allowMockVideo || !j.providerId?.startsWith("mock-")) &&

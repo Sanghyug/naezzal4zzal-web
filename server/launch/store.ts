@@ -4,6 +4,8 @@ import type { State } from "./domain.ts";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 export interface Store {
+  // A detached committed snapshot; reading never locks or rewrites the ledger.
+  read<T>(fn: (s: State) => T): Promise<T>;
   tx<T>(fn: (s: State) => T): Promise<T>;
 }
 // One locked launch state per environment serializes gifts, cross-account invites,
@@ -20,6 +22,12 @@ export async function sqliteStore(file: string): Promise<Store> {
     JSON.stringify(initialState()),
   );
   return {
+    async read(fn) {
+      const row = db.prepare("SELECT body FROM launch_state WHERE id=1").get() as { body: string };
+      const s = JSON.parse(row.body) as State;
+      upgradeWelcomePolicy(s);
+      return fn(s);
+    },
     async tx(fn) {
       db.exec("BEGIN IMMEDIATE");
       try {
@@ -56,6 +64,17 @@ export async function postgresStore(
     statement_timeout: 10000,
   });
   return {
+    async read(fn) {
+      // MVCC reads the last committed version even while a worker owns the row.
+      // Polling must not queue behind (or delay) provider receipt/result writes.
+      const { rows } = await pool.query(
+        "SELECT body FROM public.launch_state WHERE namespace=$1",
+        [namespace],
+      );
+      const s = (rows[0]?.body ?? initialState()) as State;
+      upgradeWelcomePolicy(s);
+      return fn(s);
+    },
     async tx(fn) {
       const c = await pool.connect();
       try {

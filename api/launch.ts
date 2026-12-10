@@ -281,7 +281,7 @@ export default async function handler(req: Request, res: Response) {
       await r.deleteIdentity(identity.id);
       return res.status(200).json({ ok: true });
     }
-    await r.service.store.tx((s) =>
+    await r.service.store.read((s) =>
       requireRule(
         s.users[identity.id] &&
           !s.users[identity.id].deleted &&

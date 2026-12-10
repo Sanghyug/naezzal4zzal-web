@@ -195,6 +195,7 @@ test("provider approval survives local commit failure and is recovered without a
   const pg = mockPayments(store);
   let grants = 0;
   const faulty = {
+    read: store.read,
     async tx(fn) {
       return store.tx((s) => {
         const before = s.entries.filter((e) => e.kind === "purchase").length;

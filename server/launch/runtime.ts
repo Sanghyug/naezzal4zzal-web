@@ -159,7 +159,7 @@ async function createRuntime(): Promise<Runtime> {
     const c = serverSupabase(url, required("SUPABASE_ANON_KEY"));
     const { data, error } = await c.auth.getUser(token);
     requireRule(!error && data.user, "다시 로그인해주세요.", 401);
-    const existingMember = await store.tx((s) => Boolean(s.users[data.user!.id]));
+    const existingMember = await store.read((s) => Boolean(s.users[data.user!.id]));
     return verifiedIdentity(data.user, identitySecret, existingMember);
   };
   const deleteIdentity = async (id: string) => {

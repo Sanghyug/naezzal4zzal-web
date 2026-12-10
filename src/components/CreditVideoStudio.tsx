@@ -6,6 +6,8 @@ import { LoginPrompt } from "./LaunchAccount";
 import { loadImage } from "../lib/loadImage";
 import ShareControls from "./ShareControls";
 import { scenesForCount, relationshipScene } from "../lib/relationshipScenes";
+import { startSerialPolling } from "../lib/serialPolling";
+import { videoProgressCopy } from "../lib/videoProgress";
 export default function CreditVideoStudio({
   ready,
   personCount: detectedCount = 0,
@@ -130,12 +132,11 @@ export default function CreditVideoStudio({
   useEffect(() => {
     if (!jobId || !userId || !inProgress) return;
     let active = true;
-    const timer = window.setInterval(() => {
-      void launchApi<LaunchJob>("jobStatus", { jobId }).then(next => {
-        if (active) setJob(current => current?.id === next.id && ["completed", "failed", "review", "unavailable"].includes(current.status) ? current : next);
-      }).catch(() => {});
-    }, 2500);
-    return () => { active = false; window.clearInterval(timer); };
+    const stop = startSerialPolling(async () => {
+      const next = await launchApi<LaunchJob>("jobStatus", { jobId });
+      if (active) setJob(current => current?.id === next.id && ["completed", "failed", "review", "unavailable"].includes(current.status) ? current : next);
+    }, 5000);
+    return () => { active = false; stop(); };
   }, [jobId, userId, inProgress]);
   async function start() {
     if (lock.current || !account || !consent) return;
@@ -337,11 +338,12 @@ const phases = ["사진 준비", "영상 생성", "마무리", "완성"];
 function VideoProgress({ status, mediaReady }: { status?: string; mediaReady: boolean }) {
   const active = mediaReady ? 3 : status === "completed" || status === "storing" ? 2 : status === "submitting" || status === "processing" ? 1 : 0;
   const complete = mediaReady;
+  const copy = videoProgressCopy(status);
   return <div className="nz-video-progress" role="status">
     {!complete && <>
       <div className="nz-video-orbit" aria-hidden="true"><span /><span /><span /></div><div className="nz-scene-motion" aria-hidden="true"><span>♡</span><span>✦</span><span>♡</span><span>✦</span></div>
-      <h3>사진 속 인물들이 움직이고 있어요!</h3>
-      <p>{active === 2 ? "완성된 영상을 불러오고 있어요." : active === 0 ? "사진을 살펴보고 가장 잘 나온 장면을 고르고 있어요." : "사진 속 인물들이 움직이고 있어요. 보통 약 2분 정도 걸려요."}</p>
+      <h3>{copy.title}</h3>
+      <p>{copy.detail}</p>
     </>}
     <ol aria-label="영상 제작 단계">
       {phases.map((label, index) => <li key={label} data-phase={complete || index < active ? "done" : index === active ? "active" : "waiting"} aria-current={index === active ? "step" : undefined}>
