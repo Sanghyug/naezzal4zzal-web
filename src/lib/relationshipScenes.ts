@@ -21,8 +21,8 @@ export const relationshipScenes = [
     "min": 2,
     "max": 2,
     "title": "토닥토닥",
-    "description": "서로 안아주고 등 두드리기",
-    "action": "Both willingly lean toward each other for a brief friendly side hug and gently pat each other's upper back if space allows."
+    "description": "서로 바라보며 다정하게 안고 등을 토닥이기",
+    "action": "Both turn their heads and upper bodies toward each other, make warm eye contact and smile gently, then willingly lean in and wrap their arms around each other in a warm, supportive mutual embrace. While staying embraced, BOTH people gently pat the OTHER person's upper back twice, with small, unhurried hand movements and slightly alternating timing. Each pat lands on the partner's back behind the shoulder, never on the chest, front of the shoulder, neck or face. Keep the mutual back-patting readable through natural arm placement; do not move the contact onto the chest to make a hand visible. Both actively give and receive reassurance, conveying encouragement and care. Keep their heads gently turned toward each other and their faces recognizable, with soft smiles and brief shared glances as the embrace allows; do not force continuous eye contact during the hug. End still holding the embrace. This is a tender, reassuring moment, not a camera-facing side hug or one person leaning on a passive partner. Release the original V signs or photo gestures before embracing; no replacement waving, heart gestures, exaggerated laughter or return to a camera pose. Keep arms anatomically plausible and never duplicate hands or pass limbs through bodies."
   },
   {
     "id": "a04",

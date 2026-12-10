@@ -247,7 +247,8 @@ export class LaunchService {
     const scene = relationshipScene(sceneId);
     const count = typeof personCount === "number" ? personCount : 0;
     requireRule(sceneId === undefined || sceneId === "" || (style === "memory" && scene && Number.isInteger(count) && scenesForCount(count).some(item=>item.id===scene.id)), "사진 인원수와 상황을 확인해주세요.");
-    const fingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? "relationship-v2|" + scene.id + "|" + count + "|" : "") + images.join("|"));
+    const sceneVersion = scene?.id === "a03" ? "relationship-v3-mutual-back-pat" : "relationship-v2";
+    const fingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? sceneVersion + "|" + scene.id + "|" + count + "|" : "") + images.join("|"));
     const job = await this.store.tx((s) => {
       const j = reserveJob(s, user, key, fingerprint, style, Date.now());
       if (scene) { j.scene = scene.id; j.personCount = count; }

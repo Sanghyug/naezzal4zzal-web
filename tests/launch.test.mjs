@@ -26,7 +26,7 @@ import {
 } from "../server/launch/domain.ts";
 import { LaunchService } from "../server/launch/service.ts";
 import { mockPayments } from "../server/launch/payments.ts";
-import { videoPayload } from "../server/launch/video.ts";
+import { ANALYSIS_VERSION, sha, videoPayload } from "../server/launch/video.ts";
 import { removeAudio, validateGif } from "../server/launch/media.ts";
 
 const now = Date.parse("2026-11-23T14:00:00Z");
@@ -461,6 +461,44 @@ test("two same-user same-input jobs coalesce GPT analysis and reuse only that us
   assert.equal(analyses, 1);
   assert.equal(submits, 2);
   assert.equal((await store.tx((s) => balance(s, "a"))).reserved, 2);
+});
+test("only revised todak jobs bypass prior scene analysis; basic and other scenes reuse their cache", async () => {
+  const images = await fixtureImages();
+  for (const scene of [undefined, "a01", "a03"]) {
+    const dir = await mkdtemp(path.resolve("artifacts/launch/todak-cache-"));
+    const store = await sqliteStore(path.join(dir, "db.sqlite"));
+    const storage = memoryStorage();
+    const oldFingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? "relationship-v2|" + scene + "|2|" : "") + images.join("|"));
+    const oldCacheId = "a:" + oldFingerprint + ":" + ANALYSIS_VERSION;
+    await storage.put("launch-inputs", "a/old-analysis.json", Buffer.from(JSON.stringify({
+      analysis: { anchor_index: 0, motion_prompt_en: "Previous motion." },
+    })));
+    await store.tx((s) => {
+      user(s);
+      s.config.generation = true;
+      s.cache[oldCacheId] = { key: "a/old-analysis.json", at: Date.now() };
+    });
+    let analyses = 0, submittedMotion;
+    const provider = {
+      kind: "mock",
+      async analyze(receivedImages, receivedScene, count) {
+        analyses++;
+        assert.deepEqual(receivedImages, images);
+        assert.equal(receivedScene, "a03");
+        assert.equal(count, 2);
+        return { analysis: { anchor_index: 0, motion_prompt_en: "Revised mutual embrace." } };
+      },
+      async submit(_job, _images, motion) { submittedMotion = motion; return "provider-revision"; },
+      async status() { return { status: "processing" }; },
+    };
+    const service = new LaunchService(store, storage, mockPayments(store), provider, true);
+    const job = await service.createJob("a", "revision-check", "memory", images, true, scene, scene ? 2 : undefined);
+    await service.runJob(job.id);
+    assert.equal(analyses, scene === "a03" ? 1 : 0);
+    assert.equal(submittedMotion, scene === "a03" ? "Revised mutual embrace." : "Previous motion.");
+    assert.equal((await service.jobStatus("a", job.id)).status, "processing");
+    assert.equal((await store.read(s => s.cache[oldCacheId])).key, "a/old-analysis.json");
+  }
 });
 test("provider-confirmed failure releases reservations exactly once and never charges downloads", async () => {
   const dir = await mkdtemp(path.resolve("artifacts/launch/failure-")),
