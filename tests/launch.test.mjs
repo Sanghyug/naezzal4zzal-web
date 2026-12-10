@@ -462,15 +462,16 @@ test("two same-user same-input jobs coalesce GPT analysis and reuse only that us
   assert.equal(submits, 2);
   assert.equal((await store.tx((s) => balance(s, "a"))).reserved, 2);
 });
-test("revised group scenes bypass prior analysis while basic, todak and other scenes reuse their cache", async () => {
+test("new group impression bypasses cheering analysis while basic, todak and other scenes reuse their cache", async () => {
   const images = await fixtureImages();
-  for (const [scene, count] of [[undefined, undefined], ["a01", 2], ["a03", 2], ["d01", 4], ["d05", 4], ["d01", 7], ["d05", 7]]) {
+  for (const [scene, count] of [[undefined, undefined], ["a01", 2], ["a03", 2], ["d01", 4], ["d06", 4], ["d01", 7], ["d06", 7]]) {
     const dir = await mkdtemp(path.resolve("artifacts/launch/todak-cache-"));
     const store = await sqliteStore(path.join(dir, "db.sqlite"));
     const storage = memoryStorage();
-    const revised = scene === "d01" || scene === "d05";
-    const previousVersion = scene === "a03" ? "relationship-v3-mutual-back-pat" : "relationship-v2";
-    const oldFingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? previousVersion + "|" + scene + "|" + count + "|" : "") + images.join("|"));
+    const revised = scene === "d01" || scene === "d06";
+    const previousScene = scene === "d06" ? "d05" : scene;
+    const previousVersion = scene === "a03" ? "relationship-v3-mutual-back-pat" : scene === "d06" ? "relationship-v3-shared-goal" : "relationship-v2";
+    const oldFingerprint = sha(ANALYSIS_VERSION + "|" + (scene ? previousVersion + "|" + previousScene + "|" + count + "|" : "") + images.join("|"));
     const oldCacheId = "a:" + oldFingerprint + ":" + ANALYSIS_VERSION;
     await storage.put("launch-inputs", "a/old-analysis.json", Buffer.from(JSON.stringify({
       analysis: { anchor_index: 0, motion_prompt_en: "Previous motion." },
@@ -502,6 +503,51 @@ test("revised group scenes bypass prior analysis while basic, todak and other sc
     assert.equal((await service.jobStatus("a", job.id)).status, "processing");
     assert.equal((await store.read(s => s.cache[oldCacheId])).key, "a/old-analysis.json");
   }
+});
+test("retired cheering rejects new requests without reserving credits and existing jobs can still run", async () => {
+  const dir = await mkdtemp(path.resolve("artifacts/launch/retired-scene-"));
+  const store = await sqliteStore(path.join(dir, "db.sqlite"));
+  const storage = memoryStorage();
+  const images = await fixtureImages();
+  await store.tx(s => { user(s); s.config.generation = true; });
+  let analyses = 0, submits = 0;
+  const provider = {
+    kind: "mock",
+    async analyze(_images, scene, count) {
+      analyses++;
+      assert.equal(scene, "d05");
+      assert.equal(count, 7);
+      return { analysis: { anchor_index: 0, motion_prompt_en: "Historical shared goal." } };
+    },
+    async submit(job, _images, motion) {
+      submits++;
+      assert.equal(job.scene, "d05");
+      assert.equal(motion, "Historical shared goal.");
+      return "existing-goal-provider";
+    },
+    async status() { return { status: "processing" }; },
+  };
+  const service = new LaunchService(store, storage, mockPayments(store), provider, true);
+  const before = await store.read(s => JSON.stringify(s));
+  await assert.rejects(service.createJob("a", "retired-scene", "memory", images, true, "d05", 7), /사진 인원수와 상황/);
+  assert.equal(await store.read(s => JSON.stringify(s)), before);
+  assert.equal(storage.data.size, 0);
+  assert.equal(analyses, 0);
+  assert.equal(submits, 0);
+  // Simulate a previously accepted job that was queued before this release.
+  const job = await store.tx(s => {
+    const j = reserveJob(s, "a", "existing-goal", "historical-goal-fingerprint", "memory", Date.now());
+    j.scene = "d05";
+    j.personCount = 7;
+    return structuredClone(j);
+  });
+  await storage.put("launch-inputs", "a/" + job.id + ".json", Buffer.from(JSON.stringify(images)));
+  await service.work("a", job.id);
+  const result = await service.jobStatus("a", job.id);
+  assert.equal(result.scene, "d05");
+  assert.equal(result.status, "processing");
+  assert.equal(analyses, 1);
+  assert.equal(submits, 1);
 });
 test("hourly video limit explains wait without charging or extending it; retries and reset boundary are safe", () => {
   const s = initialState();

@@ -143,6 +143,14 @@ export const relationshipScenes = [
     "title": "골! 다 같이 환호",
     "description": "함께 경기를 지켜보다 골 순간 동시에 환호하기",
     "action": "Every visible person watches the SAME imaginary football match at a shared off-camera point just above the lens. First release the original heart, V-sign, cheek-rest or other photo gestures and settle the hands naturally. Hold a brief, focused anticipation with closed or slightly parted lips and a small forward lean. At one clear shared goal moment around 2 seconds, ALL people react at once: eyes brighten, mouths open into joyful cheers, shoulders rise and upper bodies make one small celebratory bounce. Where forearms are clearly visible with enough space, lift them once into a compact victory pose, with relaxed fists and at most one small fist pump, then hold the raised celebration. People with hidden or crowded hands celebrate through the same sudden facial and shoulder reaction without inventing hands or blocking faces. Keep the cheering energetic, spontaneous and synchronized at its onset, with natural differences in each person's pose. End in the joyful celebration. This is a goal reaction, not greeting the viewer: no repeated side-to-side waving, fluttering hands beside cheeks, heart poses, staggered individual cheers or a return to the original photo pose. Keep bodies grounded in their original places, preserve all people including back rows, and avoid exaggerated jumping, arm collisions or limb duplication. No ball, screen, new objects, people or camera motion."
+  },
+  {
+    "id": "d06",
+    "min": 4,
+    "max": 20,
+    "title": "장난꾸러기 등장",
+    "description": "한 사람의 원숭이 흉내에 다 같이 빵 터지기",
+    "action": "Exactly ONE person playfully performs a human monkey imitation for their friends. Choose the performer from the actual visible people using a clear face, a visible arm and enough space to reach their own crown; identify that same performer by clothing and position throughout. The performer gently puffs out their cheeks, rounds and purses their lips into a comical pout, and raises ONE bent arm over their own head to lightly scratch the crown twice. Keep the other arm relaxed. Preserve their recognizable HUMAN face, skin, hair and proportions: this is a funny human expression and gesture, never a literal animal transformation, monkey face replacement, muzzle, fur, enlarged lips, mask or costume. Everyone else turns their eyes and head toward that performer, notices the funny expression and head-scratching, then bursts into warm shared laughter in response. Include every edge and back-row person. The performer briefly holds the silly face, then lowers the hand and joins the laughter. Keep the interaction affectionate and playful. Maintain the clear cause and reaction: one person does the impression, the others watch and laugh; nobody else copies the impression. Release original photo gestures first. No camera-facing speech, generic cheering, victory poses, waving, arm collisions, extra limbs or covering another person's face. Keep all people in their original places with natural, modest head turns and visible faces."
   }
 ] as const;
 export type RelationshipScene = typeof relationshipScenes[number];
@@ -152,7 +160,8 @@ export function relationshipSceneVersion(id: string) {
   if (id === "a03") return "relationship-v3-mutual-back-pat";
   if (id === "d01") return "relationship-v3-shared-laughter";
   if (id === "d05") return "relationship-v3-shared-goal";
+  if (id === "d06") return "relationship-v1-playful-impression";
   return "relationship-v2";
 }
-export const activeSceneIds = ["a03","a01","c04","b01","b04","b02","d01","d04","d05"] as const;
+export const activeSceneIds = ["a03","a01","c04","b01","b04","b02","d01","d04","d06"] as const;
 export function scenesForCount(count: number) { return activeSceneIds.map(id => relationshipScene(id)!).filter(s => count >= s.min && count <= s.max); }
