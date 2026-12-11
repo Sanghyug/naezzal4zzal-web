@@ -339,7 +339,7 @@ function StartScreen({
             <div style={{marginTop:10,padding:"9px 12px",borderRadius:10,background:"#ff4f87",color:"#fff",fontWeight:700,fontSize:13}}>엄마는꽃 보러가기</div>
           </a>
           <a
-            href="https://chantkpop.com/ko/?open=sign"
+            href="https://chantkpop.com/ko/?open=sign&intro=1"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="나만의 응원판 만들기 — ChantKPop 한국어 My Sign (새 탭)"
