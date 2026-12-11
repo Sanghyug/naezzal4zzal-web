@@ -338,6 +338,35 @@ function StartScreen({
             </div>
             <div style={{marginTop:10,padding:"9px 12px",borderRadius:10,background:"#ff4f87",color:"#fff",fontWeight:700,fontSize:13}}>엄마는꽃 보러가기</div>
           </a>
+          <a
+            href="https://chantkpop.com/ko/?open=sign"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="나만의 응원판 만들기 — ChantKPop 한국어 My Sign (새 탭)"
+            style={{display:"block",textDecoration:"none",marginTop:12,padding:10,borderRadius:12,background:"#fff",border:"1px solid #e4d9ef",color:"inherit"}}
+          >
+            <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:12}}>
+              <svg width="46" height="48" viewBox="0 0 56 58" aria-hidden="true" focusable="false" style={{flexShrink:0,overflow:"visible"}}>
+                <g transform="rotate(-12 28 28)">
+                  <path d="M25 33h6v21a3 3 0 0 1-6 0Z" fill="#f5eafa" stroke="#7653a1" strokeWidth="1.8" />
+                  <rect x="5" y="9" width="46" height="29" rx="6" fill="#fff5dc" stroke="#7653a1" strokeWidth="2" />
+                  <text x="28" y="27" textAnchor="middle" fontFamily="sans-serif" fontSize="12" fontWeight="700" fill="#7653a1">K-POP</text>
+                  <path d="M39 30c-3-4-7 0 0 5 7-5 3-9 0-5Z" fill="#ff4f87" />
+                </g>
+                <path d="M6 4 3 1M17 3l-1-5M42 5l3-4" fill="none" stroke="#ff79a6" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              <div style={{textAlign:"left"}}>
+                <div style={{color:"#7653a1",fontWeight:700,fontSize:20,lineHeight:"28px"}}>ChantKPop</div>
+                <div style={{fontSize:12,color:"#7653a1",lineHeight:1.6}}>K-pop으로 만나는 한글</div>
+              </div>
+            </div>
+            <div style={{width:"88%",maxWidth:320,margin:"0 auto 12px",padding:3,boxSizing:"border-box",border:"2px solid #666",borderRadius:22,background:"#17151b",boxShadow:"0 1px 3px rgba(0,0,0,0.18)",overflow:"hidden"}}>
+              <img src="/chantkpop-my-sign.webp" alt="스마트폰에 분홍색 손글씨로 쓴 지민과 하트 응원판" width={2048} height={945} loading="lazy" decoding="async" style={{display:"block",width:"100%",height:"auto",borderRadius:16}} />
+            </div>
+            <div style={{fontSize:12,color:"#777",lineHeight:1.6}}>K-pop을 사랑하는 전 세계 팬을 위한 앱.<br />한글을 쉽고 재미있게 배우고,<br />손글씨로 나만의 응원판을 만들어 보세요.</div>
+            <div style={{marginTop:10,padding:"9px 12px",borderRadius:10,background:"#7653a1",color:"#fff",fontWeight:700,fontSize:13}}>나만의 응원판 만들기</div>
+            <div style={{marginTop:6,fontSize:11,color:"#8c7a94"}}>chantkpop.com</div>
+          </a>
         </div>
 
         {footer}
